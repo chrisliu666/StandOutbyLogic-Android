@@ -5,6 +5,7 @@ import com.standoutbylogic.sudoku.game.SudokuGenerator
 import com.standoutbylogic.sudoku.game.SudokuSolver
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,6 +47,52 @@ class SudokuGeneratorTest {
         val second = SudokuGenerator.create("STANDOUT-DIFF-2", Difficulty.EASY)
         assertTrue(!first.puzzle.contentEquals(second.puzzle))
     }
+
+    /**
+     * 回归：解盘不得保留“相邻九宫格行/列三数成组重复”结构。
+     * 旧算法（固定基底盘 + 数字重映射 + 带内行列洗牌）200/200 命中该结构，
+     * 随机回溯生成后应基本不出现（每对水平相邻九宫格共享同一套行三数集合，
+     * 且每对垂直相邻九宫格共享同一套列三数集合）。
+     */
+    @Test
+    fun solutionDoesNotRepeatTripleGroupsAcrossNeighborBoxes() {
+        for (i in 0 until 30) {
+            val seed = "PATTERN-REGRESSION-$i"
+            val game = SudokuGenerator.create(seed, Difficulty.EXPERT)
+            assertFalse(
+                "种子 $seed 的解盘仍存在相邻九宫格三数重复结构",
+                hasNeighborTriplePattern(game.solution)
+            )
+        }
+    }
+
+    private fun hasNeighborTriplePattern(grid: IntArray): Boolean {
+        for (band in 0 until 3) {
+            for (col in 0 until 2) {
+                if (boxRowGroups(grid, band, col) != boxRowGroups(grid, band, col + 1)) {
+                    return false
+                }
+            }
+        }
+        for (stack in 0 until 3) {
+            for (row in 0 until 2) {
+                if (boxColGroups(grid, row, stack) != boxColGroups(grid, row + 1, stack)) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    private fun boxRowGroups(grid: IntArray, boxRow: Int, boxCol: Int): List<List<Int>> =
+        (0 until 3).map { r ->
+            (0 until 3).map { c -> grid[(boxRow * 3 + r) * 9 + boxCol * 3 + c] }.sorted()
+        }.sortedBy { it.joinToString(",") }
+
+    private fun boxColGroups(grid: IntArray, boxRow: Int, boxCol: Int): List<List<Int>> =
+        (0 until 3).map { c ->
+            (0 until 3).map { r -> grid[(boxRow * 3 + r) * 9 + boxCol * 3 + c] }.sorted()
+        }.sortedBy { it.joinToString(",") }
 
     private fun assertValidGrid(grid: IntArray) {
         assertEquals(81, grid.size)

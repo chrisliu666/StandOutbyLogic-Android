@@ -490,23 +490,56 @@
 
   function createSeededGame(seed, difficulty) {
     const rng = mulberry32(hashString(seed));
-    const base = [
-      1, 2, 3, 4, 5, 6, 7, 8, 9,
-      4, 5, 6, 7, 8, 9, 1, 2, 3,
-      7, 8, 9, 1, 2, 3, 4, 5, 6,
-      2, 3, 4, 5, 6, 7, 8, 9, 1,
-      5, 6, 7, 8, 9, 1, 2, 3, 4,
-      8, 9, 1, 2, 3, 4, 5, 6, 7,
-      3, 4, 5, 6, 7, 8, 9, 1, 2,
-      6, 7, 8, 9, 1, 2, 3, 4, 5,
-      9, 1, 2, 3, 4, 5, 6, 7, 8,
-    ];
-    const digitMap = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rng);
-    let solution = base.map((value) => digitMap[value - 1]);
-    solution = shuffleRowsAndColumns(solution, rng);
+    const solution = fillSolution(rng);
     const holes = difficultyBlanks[difficulty] || difficultyBlanks.medium;
     const puzzle = createPuzzleWithUniqueSolution(solution, holes, rng);
     return { puzzle, solution, difficulty };
+  }
+
+  // 解盘不得由固定基底盘加行列/数字重映射构造：那类对称变换会保留基底盘的
+  // “相邻九宫格行/列三数成组重复”结构（2026-12-11 修复），故改用随机顺序回溯填满。
+  function fillSolution(rng) {
+    const grid = new Array(81).fill(0);
+    fillFrom(grid, 0, rng);
+    return grid;
+  }
+
+  function fillFrom(grid, index, rng) {
+    if (index === 81) {
+      return true;
+    }
+    const row = Math.floor(index / 9);
+    const col = index % 9;
+    const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+    const candidates = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rng);
+    for (const value of candidates) {
+      if (canPlace(grid, row, col, box, value)) {
+        grid[index] = value;
+        if (fillFrom(grid, index + 1, rng)) {
+          return true;
+        }
+      }
+    }
+    grid[index] = 0;
+    return false;
+  }
+
+  function canPlace(grid, row, col, box, value) {
+    for (let offset = 0; offset < 9; offset += 1) {
+      if (grid[row * 9 + offset] === value || grid[offset * 9 + col] === value) {
+        return false;
+      }
+    }
+    const boxRow = Math.floor(box / 3) * 3;
+    const boxCol = (box % 3) * 3;
+    for (let r = boxRow; r < boxRow + 3; r += 1) {
+      for (let c = boxCol; c < boxCol + 3; c += 1) {
+        if (grid[r * 9 + c] === value) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   function createPuzzleWithUniqueSolution(solution, targetHoles, rng) {
@@ -619,18 +652,6 @@
       }
     }
     return total;
-  }
-
-  function shuffleRowsAndColumns(grid, rng) {
-    const rowBands = shuffle([0, 1, 2], rng);
-    const colBands = shuffle([0, 1, 2], rng);
-    const rows = rowBands.flatMap((band) => shuffle([0, 1, 2], rng).map((row) => band * 3 + row));
-    const cols = colBands.flatMap((band) => shuffle([0, 1, 2], rng).map((col) => band * 3 + col));
-    const output = [];
-    rows.forEach((row) => {
-      cols.forEach((col) => output.push(grid[row * 9 + col]));
-    });
-    return output;
   }
 
   function handleCellClick(event) {

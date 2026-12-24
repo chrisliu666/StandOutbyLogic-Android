@@ -310,6 +310,13 @@ npm run dist         # 打包单个便携 exe
 
 ## 变更记录
 
+### 2026-12-11
+
+- 修复解盘结构性重复：旧生成器用固定基底盘 + 数字重映射 + 带内行列洗牌构造解盘，这组对称变换保留了基底盘的“相邻九宫格行/列三数成组重复”结构——实证 200/200 个种子命中：每对水平相邻九宫格共享同一套行三数集合，每对垂直相邻九宫格共享同一套列三数集合（专家难度挖空最多，规律最显眼，实际所有难度均存在）。
+- 解盘生成改为随机候选顺序回溯填满（`fillSolution` / `fillFrom` / `canPlace`），挖空逻辑不变；Android `SudokuGenerator.kt` 与 Web `app.js` 同步修改，双端同种子仍出同题。
+- 注意：生成算法变更后，旧种子码会解出与历史不同的题面（种子稳定性以新算法为准）。已存入本地种子缓存的题面/答案不受影响（缓存直接回放）。
+- 新增回归测试 `SudokuGeneratorTest.solutionDoesNotRepeatTripleGroupsAcrossNeighborBoxes`：30 个种子断言解盘不再出现相邻九宫格三数重复结构。
+
 ### 2026-11-17
 
 - 时钟拆分：`GameController` 新增 `wallClock`（墙钟）。`clock` 只用于计时与暂停恢复（单调时钟），`Record.atMillis` 与种子 `savedAt`/`lastUsedAt` 一律用 `wallClock`。禁止再用单调时钟写对局记录时间。
